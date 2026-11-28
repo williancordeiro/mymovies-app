@@ -121,7 +121,7 @@ export default function RegisterScreen() {
       style={{ flex: 1, backgroundColor: "#000000" }}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={insets.top}
         style={{ flex: 1 }}
       >
