@@ -13,34 +13,34 @@ Esta aplicação é uma nova implementação do projeto My Movies, desenvolvida 
 
 O aplicativo utiliza as seguintes tecnologias e bibliotecas:
 
-| Tecnologia | Breve descrição |
-| --- | --- |
-| **React e React Native** | Base para a construção da interface móvel multiplataforma. |
-| **TypeScript** | Tipagem estática aplicada ao código do aplicativo. |
-| **Expo** | Plataforma e ferramentas para desenvolvimento e execução do aplicativo. |
-| **Expo Router** | Roteamento e navegação baseados em arquivos. |
-| **React Navigation** | Recursos de navegação utilizados pelo Expo Router. |
-| **TanStack Query** | Gerenciamento de consultas, cache e sincronização de dados remotos. |
-| **Axios** | Cliente HTTP para comunicação com a API. |
-| **React Hook Form e Zod** | Gerenciamento e validação de formulários. |
-| **Hookform Resolvers** | Integração entre a validação do Zod e os formulários. |
-| **Expo SecureStore** | Armazenamento seguro da sessão em dispositivos nativos. |
-| **Expo Image e Expo Image Picker** | Exibição otimizada de imagens e seleção de imagem para o perfil. |
-| **Expo Constants, Font, Linking, Splash Screen, Status Bar e Web Browser** | Recursos da plataforma Expo para configuração, fontes, links, tela de abertura, barra de status e navegação web. |
-| **FlashList** | Renderização eficiente das listas de filmes. |
-| **NativeWind e Tailwind CSS** | Estilização da interface com classes utilitárias. |
-| **Zustand** | Gerenciamento de estado da aplicação. |
-| **Expo Vector Icons** | Biblioteca de ícones da interface. |
-| **React Native Reanimated, Safe Area Context, Screens, Worklets, React Native CSS, React DOM e React Native Web** | Dependências de suporte à interface, animações, áreas seguras, navegação e execução na web. |
-| **Babel Preset Expo e tipos do React** | Ferramentas de compilação e suporte à tipagem durante o desenvolvimento. |
-| **PostCSS, Tailwind CSS PostCSS, Lightning CSS e Prettier Plugin Tailwind CSS** | Processamento e organização dos estilos utilitários. |
-| **ESLint, ESLint Config Expo e React Test Renderer** | Ferramentas de análise estática e suporte à renderização de componentes em testes. |
+| Tecnologia                                                                                                        | Breve descrição                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| **React e React Native**                                                                                          | Base para a construção da interface móvel multiplataforma.                                                       |
+| **TypeScript**                                                                                                    | Tipagem estática aplicada ao código do aplicativo.                                                               |
+| **Expo**                                                                                                          | Plataforma e ferramentas para desenvolvimento e execução do aplicativo.                                          |
+| **Expo Router**                                                                                                   | Roteamento e navegação baseados em arquivos.                                                                     |
+| **React Navigation**                                                                                              | Recursos de navegação utilizados pelo Expo Router.                                                               |
+| **TanStack Query**                                                                                                | Gerenciamento de consultas, cache e sincronização de dados remotos.                                              |
+| **Axios**                                                                                                         | Cliente HTTP para comunicação com a API.                                                                         |
+| **React Hook Form e Zod**                                                                                         | Gerenciamento e validação de formulários.                                                                        |
+| **Hookform Resolvers**                                                                                            | Integração entre a validação do Zod e os formulários.                                                            |
+| **Expo SecureStore**                                                                                              | Armazenamento seguro da sessão em dispositivos nativos.                                                          |
+| **Expo Image e Expo Image Picker**                                                                                | Exibição otimizada de imagens e seleção de imagem para o perfil.                                                 |
+| **Expo Constants, Font, Linking, Splash Screen, Status Bar e Web Browser**                                        | Recursos da plataforma Expo para configuração, fontes, links, tela de abertura, barra de status e navegação web. |
+| **FlashList**                                                                                                     | Renderização eficiente das listas de filmes.                                                                     |
+| **NativeWind e Tailwind CSS**                                                                                     | Estilização da interface com classes utilitárias.                                                                |
+| **Zustand**                                                                                                       | Gerenciamento de estado da aplicação.                                                                            |
+| **Expo Vector Icons**                                                                                             | Biblioteca de ícones da interface.                                                                               |
+| **React Native Reanimated, Safe Area Context, Screens, Worklets, React Native CSS, React DOM e React Native Web** | Dependências de suporte à interface, animações, áreas seguras, navegação e execução na web.                      |
+| **Babel Preset Expo e tipos do React**                                                                            | Ferramentas de compilação e suporte à tipagem durante o desenvolvimento.                                         |
+| **PostCSS, Tailwind CSS PostCSS, Lightning CSS e Prettier Plugin Tailwind CSS**                                   | Processamento e organização dos estilos utilitários.                                                             |
+| **ESLint, ESLint Config Expo e React Test Renderer**                                                              | Ferramentas de análise estática e suporte à renderização de componentes em testes.                               |
 
 ## Protótipos de telas
 
 Os protótipos apresentam a proposta visual e os principais fluxos de navegação do aplicativo. As telas foram desenvolvidas no [Lunacy](https://www.lunacyapp.com/), ferramenta utilizada para criação e compartilhamento de interfaces.
 
-[Acessar os protótipos de telas](https://www.lunacyapp.com/player/br/2HO0CNs8CEyN6-Mr0PKtOQ/mymovies-app/e820J4ktgUGFtFOcXE3Cbg?layer=3tj_ibVkTkiqTHf96wK-8Q)
+[Acessar os protótipos de telas](https://www.lunacyapp.com/player/br/qZV7RhBHHEiNkhjaIXvQBQ/mymovies-app/NQepFvVrAEyMfP1tCnj_GQ?layer=3tj_ibVkTkiqTHf96wK-8Q)
 
 ## Modelagem do banco de dados
 
@@ -64,6 +64,7 @@ Marque cada checkpoint conforme suas entregas forem concluídas e as respectivas
 - [x] **Avaliações e notas:** permitir criar e alterar avaliações de filmes.
 - [x] **Favoritos:** permitir adicionar, remover e consultar os filmes favoritos do usuário.
 - [x] **Listas de filmes assistidos:** permitir criar e gerenciar listas pessoais, adicionando e removendo filmes.
+- [x] **Consolidação e preparação da distribuição:** reorganizar componentes e fluxos existentes, corrigir avaliações e imagens de perfil, atualizar os ícones e adicionar o exemplo de configuração do EAS.
 - [ ] **Integração e entrega final:** integrar os módulos, executar os testes, atualizar a documentação e preparar a entrega.
 
 ## Atualizações desde o último checkpoint
@@ -114,5 +115,11 @@ Marque cada checkpoint conforme suas entregas forem concluídas e as respectivas
 - **Atualizações das playlists — [PR #31](https://github.com/williancordeiro/mymovies-app/pull/31), incorporado em 27/11/2026**
   - Adição de edição e exclusão de playlists, com modais de confirmação para as ações.
   - Possibilidade de remover filmes das playlists e aprimoramento da capa e do tratamento de erros.
+
+- **Consolidação técnica e preparação de distribuição — commits de 27 e 28/11/2026 posteriores ao PR #31**
+  - Reorganização de componentes e fluxos de autenticação, perfil, detalhes de filmes e playlists, incluindo hooks separados para consulta, mutação e cache de playlists.
+  - Centralização de utilitários de imagens, perfis, sessão e erros de catálogo; correção da remoção de avaliações e do tratamento de imagens enviadas para o perfil.
+  - Atualização dos ícones do aplicativo e inclusão de `eas.json.example`, com configurações do aplicativo ajustadas para identificadores de plataforma e integração com o EAS.
+  - O histórico confirma a preparação dessas configurações, mas não registra execução de build, submissão ou validação final.
 
 O período de **23/11 a 30/11** será reservado para ajustes decorrentes da avaliação final, correções emergenciais e consolidação da documentação do projeto.

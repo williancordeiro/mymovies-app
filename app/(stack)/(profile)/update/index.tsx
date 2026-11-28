@@ -1,10 +1,8 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import {
@@ -21,6 +18,12 @@ import {
 } from "react-native-safe-area-context";
 import { z } from "zod";
 
+import AvatarPicker from "../../../../src/components/ProfileEdit/AvatarPicker";
+import ProfileEditFeedback from "../../../../src/components/ProfileEdit/ProfileEditFeedback";
+import ProfileIdentityFields, {
+  type ProfileIdentityFieldsValues,
+} from "../../../../src/components/ProfileEdit/ProfileIdentityFields";
+import { resolveAvatarUri } from "../../../../src/components/shared/imageUrls";
 import { APP_COLORS } from "../../../../src/constants/colors";
 import {
   useProfile,
@@ -28,6 +31,7 @@ import {
   useUpdateProfile,
 } from "../../../../src/hooks/profile";
 import { getSession } from "../../../../src/session/authSession";
+import { getAvatarInputError } from "../../../../src/utils/avatar";
 import {
   isUpdateProfileError,
   type AvatarUploadInput,
@@ -47,49 +51,17 @@ const profileSchema = z.object({
     .max(64, "Use no máximo 64 caracteres."),
 });
 
-type ProfileFormValues = z.infer<typeof profileSchema>;
-
-function resolveAvatarUri(
-  avatarFile: string | null | undefined,
-): string | null {
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (!avatarFile || !apiUrl) return null;
-
-  try {
-    return new URL(avatarFile, new URL(apiUrl).origin).toString();
-  } catch {
-    return null;
-  }
-}
-
 function validateAvatar(
   asset: ImagePicker.ImagePickerAsset,
 ): AvatarUploadInput | string {
-  const name = asset.fileName ?? asset.uri.split("/").pop() ?? "avatar";
-  const extension = name.split(".").pop();
   const mimeType = asset.mimeType;
 
-  if (
-    (extension !== "jpg" && extension !== "jpeg" && extension !== "png") ||
-    (mimeType !== "image/jpeg" && mimeType !== "image/png")
-  ) {
-    return "Escolha uma imagem JPG, JPEG ou PNG com a extensão em minúsculas.";
-  }
-  if (
-    asset.fileSize !== null &&
-    asset.fileSize !== undefined &&
-    asset.fileSize > 2 * 1024 * 1024
-  ) {
-    return "Escolha uma imagem de até 2 MiB.";
-  }
-  if (asset.width && asset.height) {
-    const ratio = asset.width / asset.height;
-    if (ratio < 0.95 || ratio > 1.05) {
-      return "Escolha uma imagem quadrada.";
-    }
+  if (mimeType !== "image/jpeg" && mimeType !== "image/png") {
+    return "Não foi possível identificar o formato da imagem. Escolha um arquivo JPG, JPEG ou PNG.";
   }
 
-  return {
+  const name = asset.fileName ?? asset.uri.split("/").pop() ?? "";
+  const input: AvatarUploadInput = {
     uri: asset.uri,
     name,
     mimeType,
@@ -97,45 +69,8 @@ function validateAvatar(
     width: asset.width ?? undefined,
     height: asset.height ?? undefined,
   };
-}
 
-function AvatarPreview({
-  uri,
-  username,
-}: {
-  uri: string | null;
-  username: string;
-}) {
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const showImage = uri !== null && failedUri !== uri;
-
-  return (
-    <View className="h-28 w-28 overflow-hidden rounded-full border-2 border-primary bg-[#1c1c1e]">
-      {showImage ? (
-        <Image
-          accessibilityLabel={`Imagem de perfil de ${username}`}
-          cachePolicy="disk"
-          contentFit="cover"
-          source={{ uri }}
-          style={{ height: "100%", width: "100%" }}
-          onError={() => setFailedUri(uri)}
-        />
-      ) : (
-        <View
-          accessibilityLabel="Prévia de avatar indisponível"
-          accessibilityRole="image"
-          className="flex-1 items-center justify-center"
-        >
-          <Ionicons
-            accessible={false}
-            color="#a3a3a3"
-            name="person-circle-outline"
-            size={74}
-          />
-        </View>
-      )}
-    </View>
-  );
+  return getAvatarInputError(input) ?? input;
 }
 
 export default function UpdateProfileScreen() {
@@ -211,6 +146,7 @@ function UpdateProfileForm({ initialProfile }: { initialProfile: Profile }) {
   const [baseline, setBaseline] = useState(initialProfile);
   const [avatar, setAvatar] = useState<AvatarUploadInput | null>(null);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [isPreparingAvatar, setIsPreparingAvatar] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const {
@@ -220,7 +156,7 @@ function UpdateProfileForm({ initialProfile }: { initialProfile: Profile }) {
     reset,
     setError,
     formState: { errors, isDirty },
-  } = useForm<ProfileFormValues>({
+  } = useForm<ProfileIdentityFieldsValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       username: initialProfile.username,
@@ -228,25 +164,39 @@ function UpdateProfileForm({ initialProfile }: { initialProfile: Profile }) {
     },
   });
   const isSaving = updateProfile.isPending || updateAvatar.isPending;
+  const isAvatarBusy = isSaving || isPreparingAvatar;
   const previewUri = avatar?.uri ?? resolveAvatarUri(baseline.avatarFile);
   const hasPendingChange = isDirty || avatar !== null;
 
   const chooseAvatar = async () => {
-    if (isSaving) return;
-    setAvatarError(null);
-    setGeneralError(null);
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: false,
-      quality: 1,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const selected = validateAvatar(result.assets[0]);
-    if (typeof selected === "string") {
-      setAvatarError(selected);
-      return;
+    if (isAvatarBusy) return;
+
+    setIsPreparingAvatar(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (result.canceled || !result.assets[0]) return;
+
+      const selected = validateAvatar(result.assets[0]);
+      if (typeof selected === "string") {
+        setAvatarError(selected);
+        return;
+      }
+
+      setAvatarError(null);
+      setGeneralError(null);
+      setAvatar(selected);
+    } catch {
+      setAvatarError(
+        "Não foi possível preparar a imagem. Escolha outra foto e tente novamente.",
+      );
+    } finally {
+      setIsPreparingAvatar(false);
     }
-    setAvatar(selected);
   };
 
   const applyServerError = (error: unknown, avatarOperation = false) => {
@@ -266,18 +216,17 @@ function UpdateProfileForm({ initialProfile }: { initialProfile: Profile }) {
         setAvatarError(message);
       }
     }
-    if (
-      avatarOperation &&
-      (error.kind === "invalidFile" || !Object.keys(error.fieldErrors).length)
-    ) {
-      setAvatarError(error.message);
+    if (avatarOperation && error.kind !== "unauthorized") {
+      if (!Object.keys(error.fieldErrors).length) {
+        setAvatarError(error.message);
+      }
       return;
     }
     setGeneralError(error.message);
   };
 
   const submit = handleSubmit(async (values) => {
-    if (isSaving) return;
+    if (isAvatarBusy) return;
     setGeneralError(null);
     setNotice(null);
     setAvatarError(null);
@@ -356,94 +305,38 @@ function UpdateProfileForm({ initialProfile }: { initialProfile: Profile }) {
             <Text className="mt-2 text-base leading-6 text-[#a3a3a3]">
               {formDescription}
             </Text>
-            <View className="mt-8 items-center">
-              <AvatarPreview uri={previewUri} username={baseline.username} />
-              <Pressable
-                accessibilityLabel="Escolher nova imagem de perfil"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: isSaving }}
-                className="mt-4 rounded-full border border-primary px-5 py-3"
-                disabled={isSaving}
-                onPress={() => void chooseAvatar()}
-                style={({ pressed }) => ({
-                  opacity: isSaving ? 0.55 : pressed ? 0.72 : 1,
-                })}
-              >
-                <Text className="font-semibold text-primary">
-                  Trocar imagem
-                </Text>
-              </Pressable>
-              <Text className="mt-3 text-center text-xs leading-5 text-[#a3a3a3]">
-                JPG, JPEG ou PNG em minúsculas, até 2 MiB e com proporção
-                quadrada.
-              </Text>
-              {avatarError && (
-                <Text
-                  accessibilityLiveRegion="polite"
-                  className="mt-2 text-center text-sm text-red-300"
-                >
-                  {avatarError}
-                </Text>
-              )}
-            </View>
-            <View className="mt-8 gap-5">
-              <FormField
-                control={control}
-                editable={!isSaving}
-                error={errors.username?.message}
-                label="Nome de usuário"
-                name="username"
-                autoCapitalize="words"
-                onFocus={() => {
-                  clearErrors("username");
-                  setGeneralError(null);
-                  setNotice(null);
-                }}
-              />
-              <FormField
-                control={control}
-                editable={!isSaving}
-                error={errors.handle?.message}
-                label="Identificador"
-                name="handle"
-                autoCapitalize="none"
-                onFocus={() => {
-                  clearErrors("handle");
-                  setGeneralError(null);
-                  setNotice(null);
-                }}
-                prefix="@"
-              />
-            </View>
-            {(generalError || notice) && (
-              <View
-                accessibilityLiveRegion="polite"
-                className={`mt-5 rounded-xl border px-4 py-3 ${generalError ? "border-red-500/60 bg-red-950/50" : "border-primary/60 bg-[#1c1c1e]"}`}
-              >
-                <Text
-                  className={
-                    generalError
-                      ? "text-sm text-red-200"
-                      : "text-sm text-[#d4d4d4]"
-                  }
-                >
-                  {generalError ?? notice}
-                </Text>
-              </View>
-            )}
+            <AvatarPicker
+              uri={previewUri}
+              username={baseline.username}
+              disabled={isAvatarBusy}
+              isPreparing={isPreparingAvatar}
+              error={avatarError}
+              onChoose={() => void chooseAvatar()}
+            />
+            <ProfileIdentityFields
+              control={control}
+              errors={errors}
+              disabled={isSaving}
+              onFieldFocus={(field) => {
+                clearErrors(field);
+                setGeneralError(null);
+                setNotice(null);
+              }}
+            />
+            <ProfileEditFeedback error={generalError} notice={notice} />
             <Pressable
               accessibilityLabel="Salvar alterações"
               accessibilityRole="button"
               accessibilityState={{
-                disabled: isSaving || !hasPendingChange,
-                busy: isSaving,
+                disabled: isAvatarBusy || !hasPendingChange,
+                busy: isAvatarBusy,
               }}
               className="mt-9 min-h-[60px] items-center justify-center rounded-[14px] bg-primary px-6"
-              disabled={isSaving || !hasPendingChange}
+              disabled={isAvatarBusy || !hasPendingChange}
               onPress={() => void submit()}
               style={({ pressed }) => ({
                 opacity:
-                  isSaving || !hasPendingChange ? 0.5 : pressed ? 0.75 : 1,
+                  isAvatarBusy || !hasPendingChange ? 0.5 : pressed ? 0.75 : 1,
               })}
             >
               {isSaving ? (
@@ -461,75 +354,5 @@ function UpdateProfileForm({ initialProfile }: { initialProfile: Profile }) {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
-  );
-}
-
-function FormField({
-  control,
-  editable,
-  error,
-  label,
-  name,
-  autoCapitalize,
-  onFocus,
-  prefix,
-}: {
-  control: ReturnType<typeof useForm<ProfileFormValues>>["control"];
-  editable: boolean;
-  error?: string;
-  label: string;
-  name: keyof ProfileFormValues;
-  autoCapitalize: "none" | "words";
-  onFocus: () => void;
-  prefix?: string;
-}) {
-  return (
-    <View>
-      <Text className="mb-2 text-base font-bold text-white">{label}</Text>
-      <Controller
-        control={control}
-        name={name}
-        render={({ field: { onBlur, onChange, value } }) => (
-          <View
-            className="min-h-[58px] flex-row items-center rounded-[14px] border-2 bg-[#292929] px-5"
-            style={{ borderColor: error ? "#ef4444" : APP_COLORS.primary }}
-          >
-            {prefix && (
-              <View className="mr-1 self-stretch justify-center">
-                <Text className="text-base leading-5 text-[#a3a3a3]">
-                  {prefix}
-                </Text>
-              </View>
-            )}
-            <TextInput
-              accessibilityHint={error}
-              accessibilityLabel={label}
-              accessibilityState={{ disabled: !editable }}
-              autoCapitalize={autoCapitalize}
-              autoCorrect={false}
-              className="flex-1 self-stretch text-base leading-5 text-white"
-              editable={editable}
-              maxLength={64}
-              onBlur={onBlur}
-              onChangeText={onChange}
-              onFocus={onFocus}
-              placeholderTextColor="#8A8A8F"
-              selectionColor={APP_COLORS.primary}
-              style={{ paddingVertical: 0, textAlignVertical: "center" }}
-              underlineColorAndroid="transparent"
-              value={value}
-            />
-          </View>
-        )}
-      />
-      {error && (
-        <Text
-          accessibilityLiveRegion="polite"
-          className="mt-2 text-sm text-red-300"
-        >
-          {error}
-        </Text>
-      )}
-    </View>
   );
 }

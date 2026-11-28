@@ -12,6 +12,18 @@ export interface Profile {
   bannerFile: string | null;
 }
 
+export function toProfile(user: AuthenticatedUser): Profile {
+  return {
+    id: user.id,
+    username: user.username,
+    handle: user.handle,
+    email: user.email,
+    role: user.role,
+    avatarFile: user.avatar_file ?? null,
+    bannerFile: user.banner_file ?? null,
+  };
+}
+
 export interface UpdateProfileInput {
   username?: string;
   handle?: string;

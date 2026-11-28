@@ -1,23 +1,32 @@
 import { isAxiosError } from "axios";
 
 import { api } from "../interceptor/api";
+import {
+  CatalogError,
+  isCatalogRequestCanceled,
+  toCatalogError,
+} from "../utils/movies/catalogError";
 import type {
   FavoriteErrorResponse,
   FavoriteMutationResponse,
   FavoritesPage,
   FavoritesRequest,
 } from "../utils/movies/favorite";
+import type { Movie, MovieSearchResponse } from "../utils/movies/movie";
 import type {
   MovieApiError,
   MovieDetails,
   MovieDetailsResponse,
 } from "../utils/movies/movieDetails";
-import type { Movie, MovieSearchResponse } from "../utils/movies/movie";
-import type { MoviesPage, MoviesResponse } from "../utils/movies/moviePagination";
+import type {
+  MoviesPage,
+  MoviesResponse,
+} from "../utils/movies/moviePagination";
 import type {
   RateMovieErrorResponse,
   RateMovieInput,
   RateMovieResponse,
+  RemoveMovieRatingResponse,
 } from "../utils/movies/rating";
 
 export class FavoriteError extends Error {
@@ -149,22 +158,54 @@ function getRateMovieError(error: unknown): RateMovieError {
   );
 }
 
+function getRemoveMovieRatingError(error: unknown): RateMovieError {
+  if (isAxiosError<RateMovieErrorResponse>(error)) {
+    const status = error.response?.status;
+    const data = error.response?.data;
+    const message =
+      typeof data?.error === "string" && data.error.trim()
+        ? data.error
+        : typeof data?.message === "string" && data.message.trim()
+          ? data.message
+          : status === 404
+            ? "Avaliação não encontrada."
+            : status
+              ? "Não foi possível remover sua avaliação. Tente novamente."
+              : "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.";
+
+    return new RateMovieError(message, status);
+  }
+
+  return new RateMovieError(
+    "Ocorreu um erro inesperado ao remover sua avaliação. Tente novamente.",
+  );
+}
+
 export async function searchMovies(
   query: string,
   signal?: AbortSignal,
 ): Promise<Movie[]> {
-  const { data } = await api.get<MovieSearchResponse>("/movies/search", {
-    params: { q: query.trim() },
-    signal,
-  });
+  try {
+    const { data } = await api.get<MovieSearchResponse>("/movies/search", {
+      params: { q: query.trim() },
+      signal,
+    });
 
-  return data.results;
+    return data.results;
+  } catch (error) {
+    if (isCatalogRequestCanceled(error)) throw error;
+    throw toCatalogError(error, "search");
+  }
 }
 
 export async function getMovies(): Promise<MoviesPage> {
-  const { data } = await api.get<MoviesResponse>("/movies");
+  try {
+    const { data } = await api.get<MoviesResponse>("/movies");
 
-  return data.movies;
+    return data.movies;
+  } catch (error) {
+    throw toCatalogError(error, "list");
+  }
 }
 
 export async function getMovieById(id: number): Promise<MovieDetails> {
@@ -172,13 +213,21 @@ export async function getMovieById(id: number): Promise<MovieDetails> {
     throw new TypeError("O ID do filme deve ser um número inteiro positivo.");
   }
 
-  const { data } = await api.get<MovieDetailsResponse>(`/movies/${id}`);
+  try {
+    const { data } = await api.get<MovieDetailsResponse>(`/movies/${id}`);
 
-  if (isMovieApiError(data.movie)) {
-    throw new Error(data.movie.status_message);
+    if (isMovieApiError(data.movie)) {
+      throw new CatalogError({
+        message: "Filme não encontrado.",
+        kind: "permanent",
+        status: data.movie.status_code,
+      });
+    }
+
+    return data.movie;
+  } catch (error) {
+    throw toCatalogError(error, "detail");
   }
-
-  return data.movie;
 }
 
 export async function rateMovie({
@@ -202,5 +251,23 @@ export async function rateMovie({
     return data;
   } catch (error) {
     throw getRateMovieError(error);
+  }
+}
+
+export async function removeMovieRating(
+  movieId: number,
+): Promise<RemoveMovieRatingResponse> {
+  if (!Number.isInteger(movieId) || movieId <= 0) {
+    throw new RateMovieError("O ID do filme é inválido.");
+  }
+
+  try {
+    const response = await api.delete<Exclude<RemoveMovieRatingResponse, undefined>>(
+      `/movies/rate/${movieId}`,
+    );
+
+    return response.status === 204 ? undefined : response.data;
+  } catch (error) {
+    throw getRemoveMovieRatingError(error);
   }
 }

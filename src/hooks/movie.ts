@@ -13,18 +13,29 @@ import {
   getMovies,
   rateMovie,
   removeFavorite,
+  removeMovieRating,
   searchMovies,
   type FavoriteError,
   type RateMovieError,
 } from "../api/movie";
 import { getAuthSessionSnapshot, getSession } from "../session/authSession";
+import { CatalogError } from "../utils/movies/catalogError";
 import type { FavoriteMutationResponse } from "../utils/movies/favorite";
 import type { MovieDetails } from "../utils/movies/movieDetails";
-import type { RateMovieInput, RateMovieResponse } from "../utils/movies/rating";
+import type {
+  RateMovieInput,
+  RateMovieResponse,
+  RemoveMovieRatingResponse,
+} from "../utils/movies/rating";
 import { useAuthSession } from "./auth";
 
 type SessionScope = "anonymous" | `user:${number}:${number}`;
-const favoriteMutations = new Map<string, Promise<FavoriteMutationResponse>>();
+type PendingFavoriteMutation = {
+  favorited: boolean;
+  request: Promise<FavoriteMutationResponse>;
+};
+
+const favoriteMutations = new Map<string, PendingFavoriteMutation>();
 
 export function getMovieSessionScope(
   userId: number | undefined,
@@ -39,6 +50,14 @@ function shouldRetry(error: unknown, failureCount: number): boolean {
       ? (error as { status?: number }).status
       : undefined;
   return (!status || status >= 500) && failureCount < 2;
+}
+
+function shouldRetryCatalog(error: unknown, failureCount: number): boolean {
+  return (
+    error instanceof CatalogError &&
+    error.kind === "transient" &&
+    failureCount < 2
+  );
 }
 
 export const movieKeys = {
@@ -71,6 +90,7 @@ export function useMovieSearch(query: string) {
     queryKey: movieKeys.search(scope, term),
     queryFn: ({ signal }) => searchMovies(term, signal),
     enabled: isRestored && term.length >= 3,
+    retry: shouldRetryCatalog,
   });
 }
 
@@ -80,6 +100,7 @@ export function useMovies() {
     queryKey: movieKeys.list(scope),
     queryFn: getMovies,
     enabled: isRestored,
+    retry: shouldRetryCatalog,
   });
 }
 
@@ -89,6 +110,7 @@ export function useMovie(id: number) {
     queryKey: movieKeys.detail(scope, id),
     queryFn: () => getMovieById(id),
     enabled: isRestored && Number.isInteger(id) && id > 0,
+    retry: shouldRetryCatalog,
   });
 }
 
@@ -132,13 +154,24 @@ export function useSetMovieFavorite() {
     mutationFn: (input) => {
       const key = `${scope}:${input.movieId}`;
       const existing = favoriteMutations.get(key);
-      if (existing) return existing;
-      const request = (
-        input.favorited
-          ? addFavorite(input.movieId)
-          : removeFavorite(input.movieId)
-      ).finally(() => favoriteMutations.delete(key));
-      favoriteMutations.set(key, request);
+      if (existing?.favorited === input.favorited) return existing.request;
+
+      const request = (existing?.request ?? Promise.resolve())
+        .catch(() => undefined)
+        .then(() =>
+          input.favorited
+            ? addFavorite(input.movieId)
+            : removeFavorite(input.movieId),
+        );
+      const pending = { favorited: input.favorited, request };
+      favoriteMutations.set(key, pending);
+      void request
+        .finally(() => {
+          if (favoriteMutations.get(key) === pending) {
+            favoriteMutations.delete(key);
+          }
+        })
+        .catch(() => undefined);
       return request;
     },
     onMutate: () => ({ scope }),
@@ -229,5 +262,52 @@ export function useRateMovie() {
           queryKey: ["users", "ratings", handle],
         });
     },
+  });
+}
+
+export function useRemoveMovieRating() {
+  const queryClient = useQueryClient();
+  const { scope } = useCurrentScope();
+
+  return useMutation<
+    RemoveMovieRatingResponse,
+    RateMovieError,
+    number,
+    FavoriteMutationContext
+  >({
+    mutationFn: removeMovieRating,
+    onMutate: () => ({ scope }),
+    onSuccess: (_response, movieId, context) => {
+      if (!context) return;
+      const snapshot = getAuthSessionSnapshot();
+      const currentScope = getMovieSessionScope(
+        snapshot.session?.user.id,
+        snapshot.generation,
+      );
+      if (context.scope !== currentScope) return;
+
+      queryClient.setQueryData<MovieDetails>(
+        movieKeys.detail(context.scope, movieId),
+        (movie) => (movie ? { ...movie, user_rating: null } : movie),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: movieKeys.detail(context.scope, movieId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: movieKeys.list(context.scope),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: [...movieKeys.all(context.scope), "search"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["playlists", context.scope],
+      });
+      const handle = getSession()?.user.handle.trim();
+      if (handle)
+        void queryClient.invalidateQueries({
+          queryKey: ["users", "ratings", handle],
+        });
+    },
+    retry: false,
   });
 }

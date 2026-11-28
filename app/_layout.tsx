@@ -5,7 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { DarkTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import "../global.css";
 import { APP_COLORS } from "../src/constants/colors";
 import { useAuthSession } from "../src/hooks/auth";
@@ -24,8 +24,8 @@ const theme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: "#000000",
-    card: "#262626",
+    background: APP_COLORS.background,
+    card: APP_COLORS.surface,
     primary: APP_COLORS.primary,
   },
 };
@@ -48,22 +48,10 @@ function SessionCacheCoordinator() {
 }
 
 export default function RootLayout() {
-  const [isSessionRestored, setIsSessionRestored] = useState(false);
+  const { isRestored: isSessionRestored } = useAuthSession();
 
   useEffect(() => {
-    let isMounted = true;
-
-    void restoreSession()
-      .catch(() => null)
-      .finally(() => {
-        if (isMounted) {
-          setIsSessionRestored(true);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    void restoreSession();
   }, []);
 
   return (
@@ -76,7 +64,7 @@ export default function RootLayout() {
             screenOptions={{
               animation: "slide_from_right",
               headerShown: false,
-              contentStyle: { backgroundColor: "#000000" },
+              contentStyle: { backgroundColor: APP_COLORS.background },
             }}
           />
         )}
