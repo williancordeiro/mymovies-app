@@ -65,7 +65,7 @@ Marque cada checkpoint conforme suas entregas forem concluídas e as respectivas
 - [x] **Favoritos:** permitir adicionar, remover e consultar os filmes favoritos do usuário.
 - [x] **Listas de filmes assistidos:** permitir criar e gerenciar listas pessoais, adicionando e removendo filmes.
 - [x] **Consolidação e preparação da distribuição:** reorganizar componentes e fluxos existentes, corrigir avaliações e imagens de perfil, atualizar os ícones e adicionar o exemplo de configuração do EAS.
-- [ ] **Integração e entrega final:** integrar os módulos, executar os testes, atualizar a documentação e preparar a entrega.
+- [x] **Integração e entrega final:** integrar os módulos, executar os testes, atualizar a documentação e preparar a entrega.
 
 ## Atualizações desde o último checkpoint
 
